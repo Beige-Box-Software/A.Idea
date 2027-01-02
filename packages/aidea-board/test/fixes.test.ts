@@ -450,12 +450,12 @@ test("unanswered questions go into the brief first, and the refiner's own assump
     const questions = ["one", "two", "three", "four", "five", "six", "seven", "eight"].map((n) => `Question ${n}?`);
     const assumptions = ["first", "second", "third", "fourth", "fifth", "sixth"].map((n) => `The ${n} assumption holds.`);
     const client = new MockClient((task) => {
+      if (task.id === "enhance-initial-question_writer") return { text: JSON.stringify({ questions }) };
       if (task.id === "enhance-initial-orchestrator") {
         return {
           text: JSON.stringify({
             enhancement_status: "enhanced",
             refined_prompt: "A to-do web app with sign-in and private per-user lists.",
-            follow_up_questions: questions,
             changes_made: [],
             security_flags: [],
             overall_security_level: "clean",
@@ -490,7 +490,8 @@ test("the brief keeps every unconfirmed assumption it was given, beside the boar
     const own = ["one", "two", "three", "four", "five"].map((n) => `The board's own point ${n}`);
     const client = new MockClient((task) => {
       const answer = JSON.parse(mockAnswer(task)) as Record<string, unknown>;
-      if (task.id === "enhance-initial-orchestrator") return { text: JSON.stringify({ ...answer, follow_up_questions: questions, unresolved_assumptions: assumptions }) };
+      if (task.id === "enhance-initial-question_writer") return { text: JSON.stringify({ questions }) };
+      if (task.id === "enhance-initial-orchestrator") return { text: JSON.stringify({ ...answer, unresolved_assumptions: assumptions }) };
       if (task.role !== "synthesis") return { text: mockAnswer(task) };
       // The writer may put them all in either list, after the five of its own that the prompt allows.
       return {

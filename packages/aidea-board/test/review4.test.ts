@@ -405,6 +405,8 @@ test("for a long idea the safety screen reads the full text, and the other speci
     const user = (id: string) => client.calls.find((x) => x.id === id)?.user ?? "";
     assert.ok(user("enhance-initial-prompt_security").includes("LAST-LINE-MARKER"), "the screen sees the whole idea");
     assert.ok(!user("enhance-initial-clarity_analyst").includes("LAST-LINE-MARKER"), "the others read the summary");
+    // The question writer asks from the person's own words, as the refinement beside it works from them.
+    assert.equal(user("enhance-initial-question_writer"), `What the person wrote:\n\n${long}`);
   } finally {
     t.cleanup();
   }

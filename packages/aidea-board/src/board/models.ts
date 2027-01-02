@@ -51,14 +51,13 @@ export const MODEL_TABLE: Readonly<Record<ModelRole, ModelEntry>> = {
   // counts at about 1,000 tokens, so 1400 leaves room instead of cutting it off.
   compress:             { provider: "anthropic", model: "claude-haiku-5-5",  max_tokens: 1400,  effort: "medium", thinking: "disabled", fallbacks: false },
   verdict:              { provider: "anthropic", model: "claude-sonnet-5-5", max_tokens: 4000,  effort: "low",    thinking: "adaptive", fallbacks: true },
-  // 450 on Haiku 4.5, then 600 while the Intent Analyst asked three questions. It may now ask
-  // eight (MAX_FOLLOW_UP_QUESTIONS in enhance.ts), each one or two sentences, beside its other
-  // lists: that no longer fits in 600, and a cut-off answer is asked for again or repaired. The
-  // three specialists share this entry, so the cap is sized for the longest of their answers:
-  // eight questions of two sentences beside three full lists come to about 1,100 tokens.
-  // 1400 is an estimate with room to spare and has not been measured on live runs.
+  // 450 on Haiku 4.5, then 600 while the Intent Analyst asked three questions, then 1400 while
+  // it asked eight. The question writer asks them now (it shares the orchestrator's entry below),
+  // so no specialist writes questions any more. 1400 is kept: a cap that is never reached costs
+  // nothing, and what the three now need has not been measured on live runs.
   enhance_specialist:   { provider: "anthropic", model: "claude-haiku-5-5",  max_tokens: 1400,  effort: "medium", thinking: "disabled", fallbacks: false },
-  // Base budget; see enhanceOrchestratorBudget() in enhance.ts.
+  // Base budget; see enhanceOrchestratorBudget() in enhance.ts. The question writer uses this entry
+  // as it stands: up to eight questions of a sentence or two, with room for Sonnet's thinking.
   enhance_orchestrator: { provider: "anthropic", model: "claude-sonnet-5-5", max_tokens: 4000,  effort: "low",    thinking: "adaptive", fallbacks: true },
   synthesis:            { provider: "anthropic", model: "claude-opus-5-5",   max_tokens: 16000, effort: "low",    thinking: "adaptive", fallbacks: true },
   // The ideation report (ideation.ts): a person reads it, no agent executes it, so it is short (about 900

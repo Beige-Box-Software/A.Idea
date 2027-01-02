@@ -19,6 +19,9 @@ import {
   ingestBrief,
   ingestIdeation,
   ingestEnhanceOrchestrator,
+  ingestQuestionWriter,
+  QUESTION_WRITER_TASK_ID,
+  questionWriterTask,
   ingestReviewAnswer,
   ingestSpecialistAnswer,
   recoveredSpecialist,
@@ -339,6 +342,29 @@ function screenNote(r: Specialist, screen: string, handled: string): string | nu
   return null;
 }
 
+/** Where the first pass's refinement and the question writer's questions are kept. */
+const FIRST_PASS_FILE = "enhance/initial/orchestrator.json";
+const QUESTIONS_FILE = "enhance/initial/question_writer.json";
+
+/** Whether this run has a question writer: it has answered, or its task was handed out. */
+const hasQuestionWriter = (store: RunStore): boolean => store.exists(QUESTIONS_FILE) || store.exists(`tasks/${QUESTION_WRITER_TASK_ID}.md`);
+
+/**
+ * The follow-up questions a run asks. There are none before the first
+ * refinement is done, and none when it blocked the idea. After that they are
+ * the question writer's. A run whose first pass was refined by a build from
+ * before the writer has no writer, and keeps the questions that pass wrote.
+ * Both lists are read back from the run folder, so they go through
+ * followUpQuestions() again: an answer is matched to its question by this text.
+ */
+export function runQuestions(store: RunStore): string[] {
+  const stored = store.readJson<{ value?: { enhancement_status?: unknown; follow_up_questions?: unknown } }>(FIRST_PASS_FILE);
+  const first = stored?.value && typeof stored.value === "object" ? stored.value : null;
+  if (!first || first.enhancement_status === "blocked") return [];
+  if (!hasQuestionWriter(store)) return followUpQuestions(first.follow_up_questions);
+  return followUpQuestions(store.readJson<{ value?: unknown }>(QUESTIONS_FILE)?.value);
+}
+
 function resolveEnhancePass(
   store: RunStore,
   ctx: PipelineContext,
@@ -411,6 +437,24 @@ function resolveEnhancePass(
     if (blockedAnswers) return { step: blockedStep("The input safety screen blocked your answers.", blockedAnswers.security_flags) };
   }
 
+  // One writer asks the follow-up questions, beside the first refinement: both come after the screen's
+  // block check above, so neither is called for an idea the screen blocked. A run that an older build
+  // refined has its questions already, and gets no writer. Decided before either step below is
+  // resolved, because resolving them writes the files this looks at.
+  // Nor does a run that already has its answers: nobody would be shown what a writer asked now.
+  const asksWriter = stage === "initial" && (hasQuestionWriter(store) || (!store.exists(FIRST_PASS_FILE) && !store.exists(ANSWERS_FILE)));
+  const writer = asksWriter
+    ? resolve<string[]>(
+        store,
+        ctx,
+        questionWriterTask(idea, specialists.prompt_security),
+        QUESTIONS_FILE,
+        ingestQuestionWriter,
+        // A call that may pass later leaves no result. A writer that never gave a usable answer leaves no
+        // questions: the run goes on without asking, and the warnings say so.
+        (g) => (g.transient ? { fail: transientNote("The call that writes the follow-up questions", g) } : { value: [], note: `its answer could not be used (${g.lastError})` }),
+      )
+    : null;
   const orch = resolve<EnhanceResult>(
     store,
     ctx,
@@ -423,15 +467,24 @@ function resolveEnhancePass(
         : `The enhancement step failed (${g.lastError}). Run again with --no-enhance to review the idea as written.`,
     }),
   );
-  if ("pending" in orch) {
-    return { step: { kind: "tasks", phase: "enhance", title: stage === "initial" ? "Refine the idea" : "Refine the idea with your answers", tasks: [orch.pending] } };
-  }
-  if ("fail" in orch) return { step: failedRetry(orch.fail) };
   // The stored result is rebuilt through the same gate as a fresh answer, so a planted clean
   // orchestrator cannot undo a screen that blocked.
-  const rebuilt = ingestEnhanceOrchestrator(JSON.stringify(orch.value), "", specialists);
-  if ("retry" in rebuilt) return { step: failedRetry(`The stored refinement could not be read (${rebuilt.retry}). Start a new run.`) };
-  return { result: rebuilt.ok };
+  const rebuilt = "value" in orch ? ingestEnhanceOrchestrator(JSON.stringify(orch.value), "", specialists) : null;
+  if (rebuilt && "retry" in rebuilt) return { step: failedRetry(`The stored refinement could not be read (${rebuilt.retry}). Start a new run.`) };
+  // A refinement that blocks the idea ends the run here: nothing waits for a writer whose questions nobody will be asked.
+  if (rebuilt && rebuilt.ok.enhancement_status === "blocked") return { result: rebuilt.ok };
+  const both = writer ? [orch, writer] : [orch];
+  const waiting = both.flatMap((r) => ("pending" in r ? [r.pending] : []));
+  if (waiting.length) {
+    const title = stage === "further" ? "Refine the idea with your answers" : writer ? "Refine the idea and write the follow-up questions" : "Refine the idea";
+    return { step: { kind: "tasks", phase: "enhance", title, tasks: waiting } };
+  }
+  const stopped = both.flatMap((r) => ("fail" in r ? [r.fail] : []));
+  // (The second test is for the type checker: the two lists above already showed that the refinement has a value.)
+  if (stopped.length || !rebuilt) return { step: failedRetry(stopped.join(" ")) };
+  if (writer && "value" in writer && writer.note) notes.add(`the question writer: ${writer.note}, so no follow-up questions were asked`);
+  // The second pass asks nothing. The first asks the writer's questions, whatever the refinement wrote.
+  return { result: stage === "further" ? rebuilt.ok : { ...rebuilt.ok, follow_up_questions: runQuestions(store) } };
 }
 
 /**

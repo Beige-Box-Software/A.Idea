@@ -10,8 +10,8 @@ import { MAX_PROMPT_CHARS } from "../core/board-limits.ts";
 import { NEVER_EXCLUDED } from "../core/board.ts";
 import { PRICES_CHECKED_ON } from "../core/models.ts";
 import { nextRoundRequest, rereadReport } from "../core/board.ts";
-import { BoardError, followUpQuestions, pickBoard, type Clarification, type EnhanceResult } from "../core/stages.ts";
-import { advance, ANSWERS_FILE, ENDING, runTier, writeAnswers, type PipelineContext, type Step } from "../run/pipeline.ts";
+import { BoardError, pickBoard, type Clarification, type EnhanceResult } from "../core/stages.ts";
+import { advance, ANSWERS_FILE, ENDING, runQuestions, runTier, writeAnswers, type PipelineContext, type Step } from "../run/pipeline.ts";
 import { readUsage, summarizeUsage } from "../run/runner.ts";
 import { OUTCOMES, RunStore, type Outcome, type RunMode, type RunOptions } from "../run/store.ts";
 import { suggestedTier } from "../run/task-file.ts";
@@ -349,9 +349,8 @@ export async function cmdAnswer(argv: string[], hasResume = true): Promise<numbe
   const store = resolveRun(positionals[0], () => runsDirFrom(values["runs-dir"]));
   const meta = store.meta();
   if (store.exists(ANSWERS_FILE)) throw new UsageError("Answers are already recorded for this run. Start a new run to answer differently.");
-  const first = store.readJson<{ value?: { follow_up_questions?: unknown } }>("enhance/initial/orchestrator.json");
-  // The same cleaning as when the answer was first read, so each answer is recorded under the text the pipeline asked.
-  const questions = followUpQuestions(first?.value && typeof first.value === "object" ? first.value.follow_up_questions : undefined);
+  // The same list, cleaned the same way, as the pipeline asked: each answer is recorded under the text of its question.
+  const questions = runQuestions(store);
   if (!questions.length) throw new UsageError("This run has no questions waiting for answers.");
   if (values.skip && values.file) throw new UsageError("Use --file or --skip, not both.");
   if (values.skip) {

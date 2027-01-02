@@ -7,7 +7,7 @@ compatibility: Needs Node.js 20 or newer and a shell. Writes its working files u
 
 # AIDEA
 
-AIDEA (Artificial Intelligence Does Everything Anyway) was called the Agent Review Board. You run a review board on the person's idea and come back with one coding-agent prompt. A small script keeps the state; you (and your subagents, if you have them) do the thinking. The script never calls a model and never reads a key, so this costs only your own usage: about 12 to 17 short writing tasks per idea at the standard tier, about 7 at `quick`.
+AIDEA (Artificial Intelligence Does Everything Anyway) was called the Agent Review Board. You run a review board on the person's idea and come back with one coding-agent prompt. A small script keeps the state; you (and your subagents, if you have them) do the thinking. The script never calls a model and never reads a key, so this costs only your own usage: about 13 to 18 short writing tasks per idea at the standard tier, about 7 at `quick`.
 
 ## The script
 
@@ -27,7 +27,7 @@ If `node --version` is below 20 or Node is missing, tell the person this skill n
    | The person wants | Flag | What the run does |
    |---|---|---|
    | a fast or cheap pass, "just a quick look" | `--tier quick` | Safety screen only (no rewrite, no questions), five reviewers, about 7 tasks |
-   | nothing in particular | none | Refine and ask, six reviewers for an idea and seven for code, 12 to 17 tasks |
+   | nothing in particular | none | Refine and ask, six reviewers for an idea and seven for code, 13 to 18 tasks |
    | a thorough review, or the idea is high-stakes | `--tier deep` | Refine and ask, a full board of seven |
    | you to decide | `--tier auto` | The script picks one of the three from the idea's text, with no model call |
 
