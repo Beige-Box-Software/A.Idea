@@ -16,11 +16,10 @@ function defaultAnswer(task: ModelTask): string {
         ? JSON.stringify({ injection_risks: [], safety_concerns: [], hard_flags: [], overall_security_level: "clean" })
         : JSON.stringify({ analysis: `mock ${task.id}`, issues: [], suggestions: ["Name the users."] });
     case "enhance_orchestrator":
-      // The question writer runs on the orchestrator's model.
-      if (task.id.endsWith("question_writer")) return JSON.stringify({ questions: ["Who are the users?"] });
       return JSON.stringify({
         enhancement_status: "enhanced",
         refined_prompt: "Build a small to-do web app with sign-in, per-user lists and a JSON export.",
+        follow_up_questions: task.id.includes("further") ? [] : ["Who are the users?"],
         changes_made: ["Named the core features - the idea listed none."],
         security_flags: [],
         overall_security_level: "clean",

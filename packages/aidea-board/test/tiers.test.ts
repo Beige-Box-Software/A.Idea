@@ -39,8 +39,7 @@ test("a run without a tier is standard, and is the run from before tiers", async
     assert.equal(roles(plain.client.calls), roles(named.client.calls));
     assert.deepEqual(plain.client.calls.map((c) => c.id).sort(), named.client.calls.map((c) => c.id).sort());
     assert.equal(plain.client.calls.filter((c) => c.role === "enhance_specialist").length, 3);
-    // The first refinement and the question writer, which runs on the same model.
-    assert.deepEqual(plain.client.calls.filter((c) => c.role === "enhance_orchestrator").map((c) => c.id).sort(), ["enhance-initial-orchestrator", "enhance-initial-question_writer"]);
+    assert.equal(plain.client.calls.filter((c) => c.role === "enhance_orchestrator").length, 1);
     assert.equal(plain.store.exists(TIER_FILE), false, "a named tier writes no pick");
   } finally {
     t.cleanup();
@@ -129,7 +128,7 @@ test("deep: a full board of seven for an idea, and the full refine step", async 
     assert.equal(pickBoard(RICH, [], [], [], "quick").members.length, 5);
     assert.equal(pickBoard(RICH, [], [], []).members.length, 6);
     assert.equal(deep.client.calls.filter((c) => c.role === "enhance_specialist").length, 3);
-    assert.deepEqual(deep.client.calls.filter((c) => c.role === "enhance_orchestrator").map((c) => c.id).sort(), ["enhance-initial-orchestrator", "enhance-initial-question_writer"]);
+    assert.equal(deep.client.calls.filter((c) => c.role === "enhance_orchestrator").length, 1);
   } finally {
     t.cleanup();
   }
@@ -222,7 +221,7 @@ test("config: tier is one of the four words", () => {
   assert.throws(() => validateConfig({ tier: true }), /tier must be one of/);
 });
 
-test("harness mode: --tier quick runs one refine task instead of five, every step names the tier, and a wrong word is a usage error", () => {
+test("harness mode: --tier quick runs one refine task instead of four, every step names the tier, and a wrong word is a usage error", () => {
   const t = tempHome();
   try {
     const drive = (tier: string | null) => {
@@ -256,8 +255,8 @@ test("harness mode: --tier quick runs one refine task instead of five, every ste
     // quick: 1 screen + 5 reviewers (picked from the idea as written) + verdict + brief.
     assert.equal(quick.tasks, 8);
     // The mock's refined request is one short sentence, so the standard board here is the four always-on reviewers:
-    // 3 specialists + the refining task + the question writer + 4 reviewers + verdict + brief. The difference to count is 5 refine tasks against 1.
-    assert.equal(standard.tasks, 11);
+    // 3 specialists + the refining task + 4 reviewers + verdict + brief. The difference to count is 4 refine tasks against 1.
+    assert.equal(standard.tasks, 10);
     const auto = drive("auto");
     assert.deepEqual(auto.tiers, ["deep"]);
 

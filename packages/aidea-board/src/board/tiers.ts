@@ -43,7 +43,7 @@ export interface TierDef {
   id: ReviewTier;
   /** One line for help text and previews. */
   summary: string;
-  /** "screen": only the input safety screen runs, with no rewrite and no questions. "full": all three specialists, the refining call and the question writer. */
+  /** "screen": only the input safety screen runs, with no rewrite and no questions. "full": all three specialists and the refining call. */
   refine: "screen" | "full";
   /** Seats on the board for an idea and for a request that contains code. Never above MAX_REVIEWERS. */
   cap_idea: number;

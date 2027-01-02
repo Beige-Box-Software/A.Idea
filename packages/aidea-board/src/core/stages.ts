@@ -18,9 +18,7 @@ import {
   buildEnhanceOrchestratorInput,
   buildVerdictInput,
   enhanceOrchestratorBudget,
-  ENHANCE_ORCHESTRATOR_SYSTEM,
-  questionWriterSystem,
-  questionWriterUserContent,
+  enhanceOrchestratorSystem,
   applySecurityGate,
   mergeUnresolvedAssumptions,
   normalizeSpecialists,
@@ -154,7 +152,7 @@ export function enhanceOrchestratorTask(
     id: `enhance-${stage}-orchestrator`,
     role: "enhance_orchestrator",
     usageType: "orch",
-    system: ENHANCE_ORCHESTRATOR_SYSTEM,
+    system: enhanceOrchestratorSystem(stage),
     user: buildEnhanceOrchestratorInput({
       input: original,
       specialists: normalizeSpecialists(specialists),
@@ -187,9 +185,9 @@ function strs(v: unknown, max = 20): string[] {
 const MAX_QUESTION_CHARS = 600;
 
 /**
- * A list of follow-up questions, whether a model just wrote it or it is read
- * back from a run folder. A question is model text that is printed to a
- * terminal and stored, so each becomes one short line. Every place that
+ * The follow-up questions in an orchestrator's answer, whether it just arrived
+ * or is read back from a run folder. A question is model text that is printed
+ * to a terminal and stored, so each becomes one short line. Every place that
  * produces the list goes through here: an answer is matched to its question by
  * the question's exact text, and two ways of cleaning it would break the match.
  */
@@ -200,47 +198,6 @@ export function followUpQuestions(value: unknown): string[] {
 }
 
 export type Ingested<T> = { ok: T } | { retry: string };
-
-export const QUESTION_WRITER_TASK_ID = "enhance-initial-question_writer";
-
-/**
- * The task of the one writer that asks the person the follow-up questions. It
- * reads the person's full text, as the first refinement beside it does, and the
- * safety screen's findings when the screen did not pass that text as clean.
- * The orchestrator's model writes it: the questions are the one part of the
- * refine step the person reads and answers. pipeline.ts calls it only after
- * the screen's block check, so a blocked idea reaches no writer.
- */
-export function questionWriterTask(idea: string, screen: Record<string, unknown> | undefined): ModelTask {
-  const normalized = normalizeSpecialists({ prompt_security: screen ?? {} }).prompt_security;
-  return {
-    id: QUESTION_WRITER_TASK_ID,
-    role: "enhance_orchestrator",
-    usageType: "agent",
-    system: questionWriterSystem(normalized),
-    user: questionWriterUserContent(idea, normalized),
-  };
-}
-
-/**
- * The question writer's answer: its questions, cleaned and cut to the limit.
- * An empty list is an answer (nothing needs asking). Anything that is not one
- * JSON object with a "questions" list of strings is asked for again, and so is
- * an answer that was declined or cut off: questions the person never saw cost
- * nothing to ask for again, and a guess at them would be shown to the person
- * as asked. A list that holds anything but strings is such a guess: dropping
- * the rest would read as "nothing more to ask".
- */
-export function ingestQuestionWriter(raw: string, stopReason: string): Ingested<string[]> {
-  if (stopReason === "refusal") return { retry: "the model declined to answer (refusal)" };
-  if (stopReason === "max_tokens") return { retry: "the answer was cut off at the output cap" };
-  const list = parseObject(raw)?.questions;
-  // Two different objects in one reply: which one is the answer is a guess, so ask again.
-  if (!Array.isArray(list) || list.some((q) => typeof q !== "string") || parseModelJson(raw, "")._repaired === true) {
-    return { retry: 'the answer must be one JSON object with a "questions" list of strings, and nothing else' };
-  }
-  return { ok: followUpQuestions(list) };
-}
 
 /** What the safety screen alone decides, before the orchestrator runs: a block with its reasons, or null. */
 export function screenBlock(specialists: Partial<Record<SpecialistId, Record<string, unknown>>>): EnhanceResult | null {

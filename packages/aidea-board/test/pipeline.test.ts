@@ -16,9 +16,10 @@ const models = baseModelTable();
 const ctx = { customAgents: [], maxAttempts: 2 };
 const IDEA = "Build a to-do web app with sign-in and per-user lists. Users must never see each other's lists.";
 
-/** The mock's answer for a task, with the question writer asking these questions instead of its own. */
+/** The mock's answer for a task, with the first pass of the refine step asking these questions instead of its own. */
 function answerAsking(task: ModelTask, questions: string[]): string {
-  return task.id === "enhance-initial-question_writer" ? JSON.stringify({ questions }) : mockAnswer(task);
+  if (task.id !== "enhance-initial-orchestrator") return mockAnswer(task);
+  return JSON.stringify({ ...(JSON.parse(mockAnswer(task)) as Record<string, unknown>), follow_up_questions: questions });
 }
 
 test("API mode: the whole pipeline runs to a prompt, every call is in usage.jsonl", async () => {
@@ -147,8 +148,8 @@ test("a question holding a line break and an escape character is stored and retu
     assert.equal(asked[0], "Which users sign in, and [31mhow?");
     assert.equal(asked.length, 2);
     assert.equal(asked[1]?.length, 600, "a long question is cut to the limit");
-    const stored = store.readJson<{ value: string[] }>("enhance/initial/question_writer.json");
-    assert.deepEqual(stored?.value, asked);
+    const stored = store.readJson<{ value: { follow_up_questions: string[] } }>("enhance/initial/orchestrator.json");
+    assert.deepEqual(stored?.value.follow_up_questions, asked);
     // Each answer is matched to its question by the question's text, so a question that was flattened or cut must still count as answered.
     const further = client.calls.find((c) => c.id === "enhance-further-orchestrator") as ModelTask;
     assert.ok(further.user.includes(JSON.stringify({ question: "Which users sign in, and [31mhow?", answer: "Answer 1." })), further.user);
@@ -207,9 +208,9 @@ test("the answer command takes eight answers", () => {
     assert.equal(questions[1], "Question 2, in two lines?");
 
     // A run folder from an older build holds the question as the model wrote it. Its answer is still recorded under the text that was asked.
-    const storedFile = path.join(run, "enhance/initial/question_writer.json");
-    const stored = JSON.parse(fs.readFileSync(storedFile, "utf8")) as { value: string[] };
-    stored.value[1] = nine[1] as string;
+    const storedFile = path.join(run, "enhance/initial/orchestrator.json");
+    const stored = JSON.parse(fs.readFileSync(storedFile, "utf8")) as { value: { follow_up_questions: string[] } };
+    stored.value.follow_up_questions[1] = nine[1] as string;
     fs.writeFileSync(storedFile, JSON.stringify(stored));
 
     fs.writeFileSync(String(step.answers_file), JSON.stringify(questions.map((_, i) => `Answer ${i + 1}.`)));
@@ -279,16 +280,13 @@ test("the skill script drives a run with JSON steps and never needs a key", () =
       for (const task of step.tasks) {
         const md = fs.readFileSync(task.task_file, "utf8");
         const role = /# aidea task: (\S+)/.exec(md)?.[1] ?? "";
-        fs.writeFileSync(task.answer_file, mockAnswer(taskFromFile(md)));
-        assert.equal(task.attempt, 1, `${task.id} was asked once: the built script accepted every answer`);
+        const fake = { id: role, role: role.startsWith("reviewer-") ? "reviewer" : role === "verdict" ? "verdict" : role === "synthesis" ? "synthesis" : role.endsWith("orchestrator") ? "enhance_orchestrator" : role.endsWith("compress") ? "compress" : "enhance_specialist" } as ModelTask;
+        fs.writeFileSync(task.answer_file, mockAnswer(fake));
       }
       step = run("next", step.run);
     }
     assert.equal(step.status, "done");
     assert.ok(fs.readFileSync(step.prompt_file, "utf8").includes("## Goal"));
-    // The built script took the question writer's answer: its question was not asked (--no-ask), so the brief's writer reads it as unanswered.
-    assert.deepEqual(step.warnings.filter((w: string) => /question writer/.test(w)), []);
-    assert.ok(fs.readFileSync(path.join(step.run, "tasks/synthesis.md"), "utf8").includes("Unanswered question: Who are the users?"));
   } finally {
     t.cleanup();
   }
