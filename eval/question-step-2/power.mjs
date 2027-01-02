@@ -21,7 +21,8 @@ const flip = (d) => (random() < 0.5 ? d : -d);
 
 const GAPS = {
   'the gap of the first check': () => pick(),
-  // Each idea keeps the first check's gain with chance one half, and otherwise has none.
+  // Each idea is drawn from the first check's gains with chance one half, and otherwise as under "no gap":
+  // the same draw with a coin-flipped sign, so its spread stays and its mean is zero.
   'half that gap': () => (random() < 0.5 ? pick() : flip(pick())),
   'no gap': () => flip(pick()),
 };

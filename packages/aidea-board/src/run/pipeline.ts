@@ -476,7 +476,10 @@ function resolveEnhancePass(
   const both = writer ? [orch, writer] : [orch];
   const waiting = both.flatMap((r) => ("pending" in r ? [r.pending] : []));
   if (waiting.length) {
-    const title = stage === "further" ? "Refine the idea with your answers" : writer ? "Refine the idea and write the follow-up questions" : "Refine the idea";
+    // The title names what is still waiting: after a rejected answer only one of the two tasks comes back.
+    const writing = !!writer && "pending" in writer;
+    const title =
+      stage === "further" ? "Refine the idea with your answers" : !writing ? "Refine the idea" : "pending" in orch ? "Refine the idea and write the follow-up questions" : "Write the follow-up questions";
     return { step: { kind: "tasks", phase: "enhance", title, tasks: waiting } };
   }
   const stopped = both.flatMap((r) => ("fail" in r ? [r.fail] : []));

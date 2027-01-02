@@ -118,6 +118,7 @@ test("the answer command takes no answers for a run that is blocked or still wai
     // The writer has answered and the refinement has not: the person has been shown nothing yet.
     const early = drive(null);
     assert.equal(early.step.status, "tasks");
+    assert.equal(early.step.title, "Refine the idea");
     assert.deepEqual((early.step.tasks as Array<{ id: string }>).map((x) => x.id), ["enhance-initial-orchestrator"]);
     assert.match(early.answer.stderr, /no questions waiting/);
     assert.ok(!fs.existsSync(path.join(early.run, "enhance/answers.json")));
@@ -288,6 +289,13 @@ test("the skill's script: the writer's task comes with the first refinement, and
     assert.equal(second.find((x) => x.id === WRITER)?.tier, "strong");
     const writerFile = fs.readFileSync(second.find((x) => x.id === WRITER)?.task_file as string, "utf8");
     assert.ok(writerFile.includes(`What the person wrote:\n\n${IDEA}`), writerFile);
+    // A writer whose answer is rejected comes back alone, under a title that names only what is left.
+    answerAll(step);
+    fs.writeFileSync(path.join(run, "outputs", `${WRITER}.txt`), "Here are my questions: who signs in?");
+    step = cli("bin-skill", ["next", run], opts).json();
+    assert.equal(step.status, "tasks");
+    assert.equal(step.title, "Write the follow-up questions");
+    assert.deepEqual((step.tasks as Array<{ id: string }>).map((x) => x.id), [WRITER]);
     answerAll(step);
     step = cli("bin-skill", ["next", run], opts).json();
     assert.equal(step.status, "questions");

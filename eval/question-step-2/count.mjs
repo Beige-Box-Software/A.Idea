@@ -106,7 +106,9 @@ function selfCheck() {
   assert.equal(marks(enough).mark1, true);
   // Five of thirteen is a mean under 0.4.
   assert.equal(marks(ideas((i) => (i < 5 ? idea(2, 3, 3) : idea(2, 2, 2)))).mark1, false);
-  assert.throws(() => marks({ q1: { cur: judging(1) } }), /needs six/);
+  // A judging with one answer in place of six, and one that is missing for an arm.
+  assert.throws(() => marks({ q1: { cur: [{ ...judging(1)[0], found: [true] }], one: judging(1), plain8: judging(1) } }), /q1 cur: needs six/);
+  assert.throws(() => marks({ q1: { cur: judging(1), one: judging(1) } }), /q1 plain8: needs six/);
   // Twelve ideas are not the thirteen the marks are defined over.
   assert.throws(() => marks(Object.fromEntries(Object.entries(clear).slice(1))), /defined over thirteen/);
   console.log('ok: count.mjs self-check');
